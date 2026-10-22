@@ -142,7 +142,8 @@ function sonDefaite(){
 }
 function sc(t){const v=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');document.getElementById('chr').textContent=v;const b=document.getElementById('cbig');b.textContent=v;if(t<300)b.classList.add('urgent');}
 function log(m,c){const b=document.getElementById('log'),n=new Date();const ts=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');const d=document.createElement('div');d.className='log-ln '+(c||'');d.textContent='['+ts+'] '+m;b.insertBefore(d,b.firstChild);if(b.children.length>40)b.removeChild(b.lastChild);}
-onValue(ref(db,'game'),snap=>{const g=snap.val();if(!g)return;temps=g.temps||DUREE;sc(temps);
+onValue(ref(db,'game'),snap=>{const g=snap.val();if(!g)return;
+if((g.phase==='victoire'||g.phase==='defaite')&&timer){clearInterval(timer);timer=null;log('CHRONO ARRETE — fin de partie','hi');}temps=g.temps||DUREE;sc(temps);
 const ph={attente:'EN ATTENTE',jeu:'JEU EN COURS',victoire:'VICTOIRE !',defaite:'DEFAITE'};
 if(prevPhase!==null&&prevPhase!=='defaite'&&g.phase==='defaite'){sonDefaite();log('LANCEMENT — sequence sonore','er');}
 prevPhase=g.phase;

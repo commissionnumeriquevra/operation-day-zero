@@ -83,7 +83,7 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 @keyframes pen-a{0%,75%{opacity:1}100%{opacity:0}}
 .fin-wrap{display:none;position:fixed;inset:0;z-index:700;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:28px;}
 .fin-wrap.show{display:flex;}
-.fin-v{background:rgba(0,8,3,0.98);}.fin-d{background:rgba(8,0,0,0.98);}
+.fin-v{background:#000803;}.fin-d{background:#080000;}
 .fin-titre{font-family:'VT323',monospace;font-size:54px;letter-spacing:6px;margin-bottom:10px;line-height:1.05;}
 .fin-sous{font-size:11px;letter-spacing:3px;opacity:0.55;line-height:2;margin-bottom:22px;}
 .fin-twist{max-width:480px;font-family:'VT323',monospace;font-size:18px;letter-spacing:2px;line-height:1.8;opacity:0;}
@@ -242,3 +242,10 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .fin-d .fin-sous{animation-delay:2.9s}
 .fin-d .fin-twist{animation-delay:3.4s;opacity:0}
 @keyframes boom-text{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+
+/* ============ TWIST FINAL : apparition ligne par ligne ============ */
+.tw-l{opacity:0;animation:twIn 1.3s ease-out forwards;margin-bottom:.55em}
+.tw-l.cle{color:#ffffff;font-size:1.15em}
+.tw-sig{opacity:0;animation:twSig 1.8s ease-out forwards;margin-top:1.5em;font-size:.68em;letter-spacing:.3em}
+@keyframes twIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes twSig{from{opacity:0}to{opacity:.42}}
