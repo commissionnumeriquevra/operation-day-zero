@@ -195,6 +195,11 @@ window.declencherAppel=async()=>{await set(ref(db,'game/appel'),Date.now());log(
  alert('APPEL DECLENCHE !\n\nAppelez le telephone dans la boite.\nCode a dicter : 4 - 8 - 2 - 6 - 1 - 9\nUNE SEULE FOIS, calmement.');};
 window.forcerFin=async r=>{if(!confirm('Forcer '+r+' ?'))return;stopTimer();await update(ref(db,'game'),{phase:r});log('Fin forcee : '+r,r==='victoire'?'ok':'er');};
 window.resetJeu=async()=>{if(!confirm('Reinitialiser completement ?'))return;stopTimer();
+ // Etape 1 : on passe un instant en "victoire". Une ancienne console maitre restee ouverte
+ // ailleurs (ancienne version de la page) arrete son chrono uniquement dans ce cas.
+ await update(ref(db,'game'),{phase:'victoire',horloge:null});
+ await new Promise(r=>setTimeout(r,2000));
+ // Etape 2 : remise a zero complete.
  await set(ref(db,'game'),{phase:'attente',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:null,joueurs:INIT});
  temps=DUREE;prevState={};sc(DUREE);log('JEU REINITIALISE — chrono a 57:00','er');};
 // Si la console qui faisait tourner le chrono est fermee ou rechargee pendant la partie,
