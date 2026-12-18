@@ -241,7 +241,7 @@ document.addEventListener('keydown',e=>{if(e.key==='S'&&e.shiftKey&&!coffreOk)st
 
 onValue(ref(db,'game'),snap=>{
  const g=snap.val();if(!g)return;
- const avant=phase;phase=g.phase||'attente';temps=g.temps||DUREE;
+ const avant=phase;phase=g.phase||'attente';temps=phase==='attente'?DUREE:(typeof g.temps==='number'?g.temps:DUREE);
  if(phase==='jeu')verifPaliers(temps);
  const m=String(Math.floor(temps/60)).padStart(2,'0'),s=String(temps%60).padStart(2,'0');
  const c=document.getElementById('ch');c.textContent=m+':'+s;

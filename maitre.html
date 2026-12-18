@@ -74,6 +74,8 @@ const DUREE=57*60;
 const REQ={1:['e0','e1','e2','e3'],2:['e0','e0b','e0c','e1','e2'],3:['e0','e0b','e1','e2'],4:['e0','e0b','e0c','e1','e2'],5:['e1','e2','e3','e4','e5','e6'],6:['eA','eB','eC','e0','e1','e2']};
 const INIT={1:{dev:false,e1:false,e2:false,e3:false},2:{dev:false,e1:false,e2:false},3:{dev:false,e1:false,e2:false},4:{dev:false,e1:false,e2:false},5:{dev:false,e1:false,e2:false,e3:false},6:{dev:false,e0:false,e1:false,e2:false}};
 let timer=null,temps=DUREE;
+const MOI=Math.random().toString(36).slice(2,10);
+let etat={},dernierTic=Date.now(),tempsVu=null;
 let prevState={};
 let prevPhase=null;
 let audioCtx=null;
@@ -140,10 +142,15 @@ function sonDefaite(){
     o.start(D);o.stop(D+2.7);
   }catch(e){}
 }
-function sc(t){const v=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');document.getElementById('chr').textContent=v;const b=document.getElementById('cbig');b.textContent=v;if(t<300)b.classList.add('urgent');}
+function sc(t){const v=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');document.getElementById('chr').textContent=v;const b=document.getElementById('cbig');b.textContent=v;b.classList.toggle('urgent',t<300);document.getElementById('chr').classList.toggle('urgent',t<300);}
 function log(m,c){const b=document.getElementById('log'),n=new Date();const ts=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');const d=document.createElement('div');d.className='log-ln '+(c||'');d.textContent='['+ts+'] '+m;b.insertBefore(d,b.firstChild);if(b.children.length>40)b.removeChild(b.lastChild);}
-onValue(ref(db,'game'),snap=>{const g=snap.val();if(!g)return;
-if((g.phase==='victoire'||g.phase==='defaite')&&timer){clearInterval(timer);timer=null;log('CHRONO ARRETE — fin de partie','hi');}temps=g.temps||DUREE;sc(temps);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+onValue(ref(db,'game'),snap=>{const g=snap.val();if(!g)return;etat=g;
+if(g.phase!=='jeu'&&timer){stopTimer();if(g.phase!=='attente')log('CHRONO ARRETE — fin de partie','hi');}
+if(g.phase==='jeu'&&timer&&g.horloge&&g.horloge!==MOI)stopTimer();
+temps=g.phase==='attente'?DUREE:(typeof g.temps==='number'?g.temps:DUREE);
+if(temps!==tempsVu){tempsVu=temps;dernierTic=Date.now();}
+sc(temps);
 const ph={attente:'EN ATTENTE',jeu:'JEU EN COURS',victoire:'VICTOIRE !',defaite:'DEFAITE'};
 if(prevPhase!==null&&prevPhase!=='defaite'&&g.phase==='defaite'){sonDefaite();log('LANCEMENT — sequence sonore','er');}
 prevPhase=g.phase;
@@ -170,22 +177,30 @@ function majChaine(J){
  };
  for(const id in etat){const el=document.getElementById(id);if(el)el.classList.toggle('done',etat[id]);}
 }
-async function startTimer(){if(timer)clearInterval(timer);
- timer=setInterval(async()=>{temps--;
-  if(temps<=0){clearInterval(timer);await update(ref(db,'game'),{temps:0,phase:'defaite'});log('TEMPS ECOULE — DEFAITE','er');return;}
-  await set(ref(db,'game/temps'),temps);
+async function startTimer(){stopTimer();
+ timer=setInterval(async()=>{
+  if(etat.phase!=='jeu'||(etat.horloge&&etat.horloge!==MOI)){stopTimer();return;}
+  temps--;
+  if(temps<=0){stopTimer();await update(ref(db,'game'),{temps:0,phase:'defaite'});log('TEMPS ECOULE — DEFAITE','er');return;}
+  await update(ref(db,'game'),{temps,horloge:MOI});
   if(temps===42*60){await set(ref(db,'game/alerte'),1);log('Alerte ARES-7 : 42 min','hi');}
   if(temps===27*60){await set(ref(db,'game/alerte'),2);log('Alerte ARES-7 : 27 min','hi');}
   if(temps===12*60){await set(ref(db,'game/alerte'),3);log('Alerte ARES-7 : 12 min','hi');}
   if(temps===4*60){await set(ref(db,'game/alerte'),4);log('Alerte ARES-7 : 4 min','hi');}
   if(temps===30)log('!!! 30 SECONDES !!!','er');},1000);}
 window.lancerJeu=async()=>{if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(!confirm('Lancer le jeu maintenant ?'))return;
- await set(ref(db,'game'),{phase:'jeu',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,joueurs:INIT});
+ stopTimer();await set(ref(db,'game'),{phase:'jeu',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:MOI,joueurs:INIT});
  temps=DUREE;await startTimer();log('JEU LANCE !','ok');};
 window.declencherAppel=async()=>{await set(ref(db,'game/appel'),Date.now());log('APPEL DECLENCHE','hi');
  alert('APPEL DECLENCHE !\n\nAppelez le telephone dans la boite.\nCode a dicter : 4 - 8 - 2 - 6 - 1 - 9\nUNE SEULE FOIS, calmement.');};
-window.forcerFin=async r=>{if(!confirm('Forcer '+r+' ?'))return;if(timer)clearInterval(timer);await update(ref(db,'game'),{phase:r});log('Fin forcee : '+r,r==='victoire'?'ok':'er');};
-window.resetJeu=async()=>{if(!confirm('Reinitialiser completement ?'))return;if(timer)clearInterval(timer);
- await set(ref(db,'game'),{phase:'attente',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,joueurs:INIT});
- temps=DUREE;log('JEU REINITIALISE','er');};
+window.forcerFin=async r=>{if(!confirm('Forcer '+r+' ?'))return;stopTimer();await update(ref(db,'game'),{phase:r});log('Fin forcee : '+r,r==='victoire'?'ok':'er');};
+window.resetJeu=async()=>{if(!confirm('Reinitialiser completement ?'))return;stopTimer();
+ await set(ref(db,'game'),{phase:'attente',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:null,joueurs:INIT});
+ temps=DUREE;prevState={};sc(DUREE);log('JEU REINITIALISE — chrono a 57:00','er');};
+// Si la console qui faisait tourner le chrono est fermee ou rechargee pendant la partie,
+// une autre console ouverte (ou celle-ci apres rechargement) reprend le chrono au bout de 4 s.
+setInterval(async()=>{
+ if(etat.phase==='jeu'&&!timer&&Date.now()-dernierTic>4000){
+  await update(ref(db,'game'),{horloge:MOI});etat.horloge=MOI;startTimer();log('CHRONO REPRIS par cette console','hi');}
+},2000);
 </script></body></html>
