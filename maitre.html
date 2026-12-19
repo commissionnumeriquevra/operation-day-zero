@@ -75,7 +75,13 @@ const REQ={1:['e0','e1','e2','e3'],2:['e0','e0b','e0c','e1','e2'],3:['e0','e0b',
 const INIT={1:{dev:false,e1:false,e2:false,e3:false},2:{dev:false,e1:false,e2:false},3:{dev:false,e1:false,e2:false},4:{dev:false,e1:false,e2:false},5:{dev:false,e1:false,e2:false,e3:false},6:{dev:false,e0:false,e1:false,e2:false}};
 let timer=null,temps=DUREE;
 const MOI=Math.random().toString(36).slice(2,10);
-let etat={},dernierTic=Date.now(),tempsVu=null;
+let etat={},dernierTic=Date.now(),tempsVu=null,gen=0;
+// Toute ecriture refusee par Firebase s'affiche en rouge dans le journal et en bandeau.
+function alerteFB(m){const msg=String(m&&m.message||m||'');log('ERREUR FIREBASE : '+msg,'er');
+ let bd=document.getElementById('fberr');if(!bd){bd=document.createElement('div');bd.id='fberr';
+ bd.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9999;background:#c00;color:#fff;font:bold 15px monospace;padding:10px;text-align:center';document.body.appendChild(bd);}
+ bd.textContent=(/permission/i.test(msg)?'FIREBASE REFUSE LES ECRITURES (permission_denied) : verifier les Regles de la Realtime Database':'ERREUR FIREBASE : '+msg);}
+window.addEventListener('unhandledrejection',e=>alerteFB(e.reason));
 let prevState={};
 let prevPhase=null;
 let audioCtx=null;
@@ -165,7 +171,7 @@ for(let i=1;i<=6;i++){const j=g.joueurs?.[i],st=document.getElementById('js'+i),
  if(val&&!prevState[key])bip();
  prevState[key]=val;
  if(d)d.classList.toggle('ok',val);});}
-majChaine(g.joueurs||{});});
+majChaine(g.joueurs||{});},err=>alerteFB('lecture refusee : '+(err&&err.message||err)));
 
 function majChaine(J){
  const f=(pc,k)=>!!(J[pc]&&J[pc][k]);
@@ -189,16 +195,17 @@ async function startTimer(){stopTimer();
   if(temps===4*60){await set(ref(db,'game/alerte'),4);log('Alerte ARES-7 : 4 min','hi');}
   if(temps===30)log('!!! 30 SECONDES !!!','er');},1000);}
 window.lancerJeu=async()=>{if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(!confirm('Lancer le jeu maintenant ?'))return;
- stopTimer();await set(ref(db,'game'),{phase:'jeu',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:MOI,joueurs:INIT});
+ gen++;stopTimer();await set(ref(db,'game'),{phase:'jeu',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:MOI,joueurs:INIT});
  temps=DUREE;await startTimer();log('JEU LANCE !','ok');};
 window.declencherAppel=async()=>{await set(ref(db,'game/appel'),Date.now());log('APPEL DECLENCHE','hi');
  alert('APPEL DECLENCHE !\n\nAppelez le telephone dans la boite.\nCode a dicter : 4 - 8 - 2 - 6 - 1 - 9\nUNE SEULE FOIS, calmement.');};
-window.forcerFin=async r=>{if(!confirm('Forcer '+r+' ?'))return;stopTimer();await update(ref(db,'game'),{phase:r});log('Fin forcee : '+r,r==='victoire'?'ok':'er');};
-window.resetJeu=async()=>{if(!confirm('Reinitialiser completement ?'))return;stopTimer();
+window.forcerFin=async r=>{if(!confirm('Forcer '+r+' ?'))return;gen++;stopTimer();await update(ref(db,'game'),{phase:r});log('Fin forcee : '+r,r==='victoire'?'ok':'er');};
+window.resetJeu=async()=>{if(!confirm('Reinitialiser completement ?'))return;const mon=++gen;stopTimer();
  // Etape 1 : on passe un instant en "victoire". Une ancienne console maitre restee ouverte
  // ailleurs (ancienne version de la page) arrete son chrono uniquement dans ce cas.
  await update(ref(db,'game'),{phase:'victoire',horloge:null});
  await new Promise(r=>setTimeout(r,2000));
+ if(mon!==gen)return; // un lancement ou une fin forcee a eu lieu entre-temps : on n'ecrase rien
  // Etape 2 : remise a zero complete.
  await set(ref(db,'game'),{phase:'attente',temps:DUREE,sync:0,alerte:0,penalite:0,appel:0,horloge:null,joueurs:INIT});
  temps=DUREE;prevState={};sc(DUREE);log('JEU REINITIALISE — chrono a 57:00','er');};
