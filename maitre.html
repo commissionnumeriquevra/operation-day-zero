@@ -13,7 +13,7 @@
 .ch-row b.p1{color:#ff4400}.ch-row b.p2{color:#0088ff}.ch-row b.p3{color:#44ff00}
 .ch-row b.p4{color:#dd00dd}.ch-row b.p5{color:#ffaa00}.ch-row b.p6{color:#00ddff}</style></head><body>
 <div class="page">
-<div class="hdr" style="margin-bottom:14px;"><div><div class="hdr-op">// OPERATION DAY ZERO — CONSOLE //</div><div class="hdr-role">MAITREJEU</div></div><div class="hdr-chrono" id="chr">57:00</div></div>
+<div class="hdr" style="margin-bottom:14px;"><div><div class="hdr-op">// OPERATION DAY ZERO — CONSOLE //</div><div class="hdr-role">MAITREJEU <span style="font-size:11px;opacity:.5;letter-spacing:2px">version 19/12</span></div><div id="nbc" style="font-size:12px;letter-spacing:2px;margin-top:4px;color:#00cc44"></div></div><div class="hdr-chrono" id="chr">57:00</div></div>
 <div class="m-grid">
 <div>
   <div class="m-card" style="margin-bottom:11px;text-align:center;"><div class="m-lbl">COMPTE A REBOURS</div><div class="chrono-big" id="cbig">57:00</div><div style="font-size:10px;letter-spacing:3px;opacity:.25;" id="plbl">EN ATTENTE</div></div>
@@ -67,7 +67,7 @@
 </div></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-import{getDatabase,ref,onValue,set,update}from'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import{getDatabase,ref,onValue,set,update,onDisconnect,remove}from'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 const FB={apiKey:"AIzaSyBZWH8FTWxnjFMgV7aUphiT3RLoaO57Ns4",authDomain:"operation-day-zero.firebaseapp.com",databaseURL:"https://operation-day-zero-default-rtdb.firebaseio.com",projectId:"operation-day-zero",storageBucket:"operation-day-zero.firebasestorage.app",messagingSenderId:"955748193348",appId:"1:955748193348:web:2de3150288aa136725d811"};
 const app=initializeApp(FB),db=getDatabase(app);
 const DUREE=57*60;
@@ -75,13 +75,20 @@ const REQ={1:['e0','e1','e2','e3'],2:['e0','e0b','e0c','e1','e2'],3:['e0','e0b',
 const INIT={1:{dev:false,e1:false,e2:false,e3:false},2:{dev:false,e1:false,e2:false},3:{dev:false,e1:false,e2:false},4:{dev:false,e1:false,e2:false},5:{dev:false,e1:false,e2:false,e3:false},6:{dev:false,e0:false,e1:false,e2:false}};
 let timer=null,temps=DUREE;
 const MOI=Math.random().toString(36).slice(2,10);
-let etat={},dernierTic=Date.now(),tempsVu=null,gen=0;
+let etat={},dernierTic=Date.now(),tempsVu=null,gen=0,etatTempsPrec=null,etatPhasePrec=null;
 // Toute ecriture refusee par Firebase s'affiche en rouge dans le journal et en bandeau.
 function alerteFB(m){const msg=String(m&&m.message||m||'');log('ERREUR FIREBASE : '+msg,'er');
  let bd=document.getElementById('fberr');if(!bd){bd=document.createElement('div');bd.id='fberr';
  bd.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9999;background:#c00;color:#fff;font:bold 15px monospace;padding:10px;text-align:center';document.body.appendChild(bd);}
  bd.textContent=(/permission/i.test(msg)?'FIREBASE REFUSE LES ECRITURES (permission_denied) : verifier les Regles de la Realtime Database':'ERREUR FIREBASE : '+msg);}
 window.addEventListener('unhandledrejection',e=>alerteFB(e.reason));
+function bandeauOrange(t){let bd=document.getElementById('fbwarn');if(!bd){bd=document.createElement('div');bd.id='fbwarn';
+ bd.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#e08000;color:#000;font:bold 15px monospace;padding:10px;text-align:center';document.body.appendChild(bd);}bd.textContent=t;}
+// Presence : chaque console maitre ouverte se signale, et disparait a sa fermeture.
+(async()=>{try{const r=ref(db,'consoles/'+MOI);await onDisconnect(r).remove();await set(r,Date.now());}catch(e){}})();
+onValue(ref(db,'consoles'),snap=>{const n=Object.keys(snap.val()||{}).length;const el=document.getElementById('nbc');if(!el)return;
+ if(n>1){el.style.color='#ff8800';el.textContent='ATTENTION : '+n+' CONSOLES MAITRE OUVERTES';bandeauOrange(n+' consoles maitre sont ouvertes en meme temps. Fermez les autres (autres onglets, autres PC, telephones).');}
+ else{el.style.color='#00cc44';el.textContent='1 console maitre ouverte (celle-ci)';const w=document.getElementById('fbwarn');if(w&&/consoles/.test(w.textContent))w.remove();}},()=>{});
 let prevState={};
 let prevPhase=null;
 let audioCtx=null;
@@ -156,6 +163,10 @@ if(g.phase!=='jeu'&&timer){stopTimer();if(g.phase!=='attente')log('CHRONO ARRETE
 if(g.phase==='jeu'&&timer&&g.horloge&&g.horloge!==MOI)stopTimer();
 temps=g.phase==='attente'?DUREE:(typeof g.temps==='number'?g.temps:DUREE);
 if(temps!==tempsVu){tempsVu=temps;dernierTic=Date.now();}
+if(g.phase!=='jeu'&&typeof g.temps==='number'&&g.temps!==etatTempsPrec&&etatTempsPrec!==null&&g.temps!==DUREE&&g.phase===etatPhasePrec){
+ log('Le temps change alors que la partie est arretee : une ANCIENNE console maitre tourne ailleurs','er');
+ bandeauOrange('Une ancienne page maitre est ouverte ailleurs et fait defiler le temps. Trouvez-la et fermez-la (ou rechargez-la avec Ctrl+F5).');}
+etatTempsPrec=g.temps;etatPhasePrec=g.phase;
 sc(temps);
 const ph={attente:'EN ATTENTE',jeu:'JEU EN COURS',victoire:'VICTOIRE !',defaite:'DEFAITE'};
 if(prevPhase!==null&&prevPhase!=='defaite'&&g.phase==='defaite'){sonDefaite();log('LANCEMENT — sequence sonore','er');}
